@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calcolatore canone CUP</title>
+<meta name="theme-color" content="#111214"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* VOICE: strumento d'ufficio, preciso e asciutto, per l'istruttoria di una pratica.
+   IDEA: un contatore di precisione: la cifra da versare è la lettura, sotto la scala delle 24 ore.
+   PICTURE: readout grande + scala oraria 00–24 con le tre fasce e l'orario occupato in arancio.
+   COLOUR and TYPE: alluminio #e9eaec, nero, puntatore arancio #ff4f00; notte #141517. Geist 500/700.
+   LAYOUT: desktop: dati a sinistra, lettura fissa a destra; telefono: titolo, lettura, dati, barra totale in basso. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mute:light-dark(#5b6068,#a3a8b0);--line:light-dark(#cfd2d6,#33363b);--acc:#ff4f00;--acc-ink:light-dark(#c23a00,#ff7a3d);--field:light-dark(#f4f5f6,#16181b);--warn:light-dark(#fff3e8,#2a1d14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+header.band{padding-bottom:12px;max-width:1240px;margin:0 auto}
+.kicker{margin:0;color:var(--mute);font-size:14px;font-weight:500}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:6px 0 8px;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+header p.sub{margin:0;max-width:62ch;color:var(--mute)}
+.wrap{max-width:1240px;margin:0 auto;padding:12px max(5vw,16px) 96px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;align-items:start}
+.inputs{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+h2{font-size:18px;margin:0 0 14px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+input:not([type=checkbox]),select{display:block;width:100%;margin-top:5px;min-height:46px;padding:10px 11px;font:500 16px system-ui,Roboto,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:9px}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:center;margin:16px 0 4px;color:var(--ink);font-size:16px}
+.check input{width:22px;height:22px;accent-color:var(--acc);flex:none}
+small,.muted{color:var(--mute);font-size:14px}
+.notice{border-left:4px solid var(--acc);background:var(--warn);padding:10px 12px;font-size:14px;margin:12px 0 0;border-radius:0 8px 8px 0}
+details.card summary{cursor:pointer;font-weight:700;min-height:28px}
+details.card[open] summary{margin-bottom:12px}
+.readout{position:sticky;top:16px;background:#111214;color:#eceef0;border-radius:16px;padding:22px;display:grid;gap:16px}
+:root[data-theme=dark] .readout{background:#000}
+.readout .lab{color:#a3a8b0;font-size:14px;margin:0}
+.amount{font-size:clamp(46px,7vw,72px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.amount.off{color:#5b6068}
+.exact{color:#c9cdd2;font-size:14px;margin-top:6px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.compare div{border:1px solid #33363b;border-radius:10px;padding:10px 12px;font-size:14px;color:#a3a8b0}
+.compare div.sel{border-color:var(--acc);color:#eceef0}
+.compare strong{display:block;font-size:22px;color:#eceef0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scale{position:relative;height:58px;margin-top:4px}
+.seg{position:absolute;top:0;height:34px;border:1px solid #4a4e55;text-shadow:0 0 3px #111214;display:flex;align-items:center;justify-content:center;font-size:13px;color:#c9cdd2;white-space:nowrap;overflow:hidden}
+.seg+.seg{border-left:0}
+.seg{z-index:1}.occ{position:absolute;top:0;height:34px;z-index:0;background:var(--acc);opacity:.85;border-radius:3px;transition:left .25s,width .25s}
+.ticks{position:absolute;top:38px;left:0;right:0;height:18px;font-size:13px;color:#a3a8b0}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #4a4e55;border-radius:99px;padding:3px 10px;font-size:13px;color:#c9cdd2;white-space:nowrap}
+.chip.on{border-color:var(--acc);color:#fff;background:rgba(255,79,0,.18)}
+.error{color:#ff8a5c;font-weight:500;margin:0}
+.error:empty{display:none}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td{padding:8px 2px;border-bottom:1px solid #2a2d31;vertical-align:top}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+tr.tot td{font-weight:700;color:#fff;border-bottom:0}
+.formula{font-size:13px;color:#a3a8b0;overflow-wrap:anywhere;margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 16px system-ui,Roboto,sans-serif;min-height:44px;padding:10px 16px;border-radius:9px;border:0;cursor:pointer;background:var(--acc);color:#111214}
+button.ghost{background:transparent;color:#eceef0;border:1px solid #4a4e55}
+button:disabled{opacity:.4;cursor:default}
+#status{font-size:14px;color:#c9cdd2;min-height:1.4em}
+#status textarea{width:100%;font:13px system-ui,Roboto,sans-serif;background:#1d1f22;color:#eceef0;border:1px solid #33363b;border-radius:8px;padding:8px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 110px;font-size:13px;color:var(--mute)}
+footer a{color:var(--acc-ink)}
+.dock{display:none}
+[hidden]{display:none!important}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.readout{position:static;order:-1}
+ .dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;justify-content:space-between;align-items:center;gap:12px;background:#111214;color:#eceef0;padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom));border-top:2px solid var(--acc)}
+ .dock b{font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}.dock a{color:#ff7a3d;font-size:14px;padding:10px 0}}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}.card,.readout{padding:16px}.seg{font-size:12px}}
+@media print{body{background:#fff;color:#000}header.band{padding:0 0 8px}.wrap{display:block;padding:0}.inputs .card{border:0;padding:4px 0}details,.actions,#status,.dock,footer a{display:none!important}.readout{background:#fff!important;color:#000;border:1px solid #999;margin-top:10px}.readout *{color:#000!important}.occ{background:#999}}
+@media(prefers-reduced-motion:reduce){.occ{transition:none}}
+</style></head><body>
+<header class="band"><p class="kicker">Comune di Casale sul Sile · Strumento di stima</p>
+<h1>Canone per occupazione temporanea di suolo pubblico</h1>
+<p class="sub">Canone unico patrimoniale: superficie, durata, riduzioni e fasce orarie. La cifra si aggiorna mentre compili.</p></header>
+
+<main class="wrap">
+<div class="inputs">
+<section class="card"><h2>Dati della pratica</h2><div class="grid">
+<label>Via o luogo<input id="street" placeholder="Es. via Gardan" autocomplete="off"></label>
+<label>Impresa<input id="company" placeholder="Ragione sociale" autocomplete="off"></label>
+<label>Superficie (m²)<input id="area" type="number" inputmode="decimal" min="0.01" step="any" value="24"></label>
+<label>Categoria strada<select id="cat"><option value="1">Categoria 1</option><option value="2">Categoria 2</option></select></label>
+<label>Dal giorno<input id="start" type="date" value="2026-12-07"></label>
+<label>Al giorno (incluso)<input id="end" type="date" value="2026-12-31"></label>
+<label>Giorni da conteggiare<select id="daymode"><option value="all">Tutti i giorni di calendario</option><option value="custom">Numero effettivo indicato</option></select></label>
+<label id="customwrap" hidden>Giorni effettivi<input id="customdays" type="number" inputmode="numeric" min="1" step="1" value="25"></label>
+</div><p class="muted" id="daysinfo"></p><p class="muted" style="margin:4px 0 0">I dati iniziali sono un esempio.</p></section>
+
+<section class="card"><h2>Tipologia e orari</h2><div class="grid">
+<label>Attività<select id="kind"><option value="edile">Edile / cantiere stradale</option><option value="generic">Generica</option></select></label>
+<label>Orario<select id="schedule"><option value="hours">Fasce orarie</option><option value="full">H24 / giornata intera</option></select></label>
+<label class="hour">Dalle ore<input id="from" type="time" value="08:00"></label>
+<label class="hour">Alle ore<input id="to" type="time" value="17:00"></label>
+</div>
+<label class="check"><input id="recurring" type="checkbox" checked>Occupazione ricorrente (art. 28, lett. j)</label>
+<small>Per l'edilizia è preimpostata come nei calcoli precedenti: verifica che ricorrano i presupposti. Lo sconto del 50% si applica una sola volta, anche con durata di almeno 30 giorni.</small>
+<p class="notice" id="hournotice">Orari: le fasce interessate si contano per intero (metodo provvisorio, da validare con l'ufficio). Se il suolo resta occupato di notte o nei festivi, includi anche quei periodi.</p></section>
+
+<details class="card" id="settings"><summary>Tariffe e criteri</summary>
+<p class="notice" style="margin-top:0">Tariffe edili dai calcoli preliminari, non ancora riscontrate sul tariffario ufficiale. Le generiche vanno inserite dopo verifica. Le tariffe modificate restano salvate in questo browser.</p>
+<div class="grid" style="margin-top:14px">
+<label>Edile, cat. 1 (€/m²/g)<input id="e1" type="number" inputmode="decimal" min="0.0001" step="any" value="1.08"></label>
+<label>Edile, cat. 2 (€/m²/g)<input id="e2" type="number" inputmode="decimal" min="0.0001" step="any" value="0.76"></label>
+<label>Generica, cat. 1 (€/m²/g)<input id="g1" type="number" inputmode="decimal" min="0.0001" step="any" placeholder="Da verificare"></label>
+<label>Generica, cat. 2 (€/m²/g)<input id="g2" type="number" inputmode="decimal" min="0.0001" step="any" placeholder="Da verificare"></label>
+<label>Minimo giornaliero (€/m²)<input id="minrate" type="number" inputmode="decimal" min="0" step="any" value="0.0775"></label>
+<label>Metodo fasce parziali<select id="method"><option value="band">Fasce interessate intere</option><option value="proportional">Proporzione minuti nella fascia</option></select></label>
+</div>
+<p class="muted">Fasce: 00–07 quota 0,92%; 07–14 quota 95%; 14–24 quota 3,70%. H24 = tariffa piena. Gli orari a cavallo della mezzanotte vanno suddivisi in periodi omogenei. Entrambi i metodi per le fasce parziali sono ipotesi operative; le quote sommate fanno 99,62%, non 100%.</p>
+<div class="actions"><button type="button" class="ghost" id="restore" style="color:var(--ink);border-color:var(--line)">Ripristina tariffe iniziali</button></div>
+</details>
+</div>
+
+<aside class="readout" aria-live="polite">
+<div><p class="lab">Importo stimato da versare</p><div id="total" class="amount off">—</div><div class="exact" id="exact">Inserisci i dati</div></div>
+<div class="compare"><div id="b1">Categoria 1<strong id="c1">—</strong></div><div id="b2">Categoria 2<strong id="c2">—</strong></div></div>
+<div><p class="lab" id="scalelab">Quota oraria</p>
+<div class="scale" id="scale" aria-hidden="true">
+<div class="seg" style="left:0;width:29.1667%">0,92%</div><div class="seg" style="left:29.1667%;width:29.1667%">95%</div><div class="seg" style="left:58.3333%;width:41.6667%">3,70%</div>
+<div class="occ" id="occ"></div>
+<div class="ticks"><span style="left:0">00</span><span style="left:29.1667%">07</span><span style="left:58.3333%">14</span><span style="left:100%">24</span></div></div></div>
+<div class="chips" id="chips"></div>
+<p id="error" class="error" role="alert"></p>
+<div id="dettaglio"><table><tbody id="breakdown"></tbody></table></div>
+<p class="formula" id="formula"></p>
+<div class="actions"><button id="copy" type="button">Copia riepilogo</button><button id="share" type="button" class="ghost" hidden>Condividi</button><button id="print" type="button" class="ghost">Stampa / PDF</button><button id="reset" type="button" class="ghost">Ripristina esempio</button></div>
+<div id="status" role="status"></div>
+</aside>
+</main>
+<footer>Riferimenti: <a href="https://www.comune.casalesulsile.tv.it/wp-content/uploads/2023/11/allegato-C-Regolamento-canone-occupazione-pubblicita_definitivo_FEBBRAIO_2025.pdf">Regolamento comunale, febbraio 2025</a>, artt. 23, 25, 26, 28 e 30. Strumento di stima, non di liquidazione ufficiale. Esclusi esenzioni, occupazioni permanenti, soprassuolo e sottosuolo, sanzioni e casi speciali. La categoria va verificata sull'elenco strade comunale.</footer>
+<div class="dock"><span><span class="muted" style="color:#a3a8b0">Da versare </span><b id="dtotal">—</b></span><a href="#dettaglio">Dettaglio</a></div>
+
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id),val=id=>$(id).value,n=id=>$(id).value.trim()===''?NaN:Number(val(id));
+const euro=x=>x.toLocaleString('it-IT',{style:'currency',currency:'EUR'}),dec=(x,d=4)=>x.toLocaleString('it-IT',{maximumFractionDigits:d}),dayms=86400000;
+const bands=[[0,420,.0092],[420,840,.95],[840,1440,.037]];
+const TARIFF=['e1','e2','g1','g2','minrate','method'],KEY='cup-casale-tariffe';
+const minutes=t=>{if(!/^\d\d:\d\d$/.test(t))return NaN;const [h,m]=t.split(':').map(Number);return h*60+m};
+function hourFactor(a,b,method){if(!(a>=0&&b<=1440&&b>a))throw Error('L’orario finale deve essere successivo a quello iniziale. Per la notte suddividi i periodi.');return bands.reduce((s,[lo,hi,w])=>{const ov=Math.max(0,Math.min(hi,b)-Math.max(lo,a));return s+(ov>0?w*(method==='proportional'?ov/(hi-lo):1):0)},0)}
+function compute(area,days,rate,recurring,factor,minrate){const rounded=Math.ceil(area),taxable=Math.min(rounded,1000)+Math.max(0,rounded-1000)*.1;const base=taxable*days*rate,r50=recurring||days>=30,r20=days>=15,after50=base*(r50?.5:1),after20=after50*(r20?.8:1),afterHours=after20*factor,floor=taxable*days*minrate,exact=Math.max(afterHours,floor);return{rounded,taxable,base,r50,r20,after50,after20,afterHours,floor,exact,roundedPay:Math.floor(exact+0.5+1e-9)}}
+let report='';
+const defaults={};TARIFF.forEach(k=>defaults[k]=$(k).value);
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)TARIFF.forEach(k=>{if(typeof s[k]==='string')$(k).value=s[k]})}catch(e){}
+const saveTariff=()=>{try{const o={};TARIFF.forEach(k=>o[k]=$(k).value);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+function blank(msg){$('error').textContent=msg;['c1','c2'].forEach(id=>$(id).textContent='—');$('total').textContent='—';$('dtotal').textContent='—';$('total').classList.add('off');['daysinfo','exact','formula'].forEach(id=>$(id).textContent='');$('chips').replaceChildren();$('breakdown').replaceChildren();$('copy').disabled=true;$('share').disabled=true}
+function render(){
+ report='';$('error').textContent='';$('status').textContent='';
+ $('customwrap').hidden=val('daymode')!=='custom';
+ const full=val('schedule')==='full';
+ document.querySelectorAll('.hour').forEach(e=>e.hidden=full);$('hournotice').hidden=full;
+ const cat=val('cat');$('b1').classList.toggle('sel',cat==='1');$('b2').classList.toggle('sel',cat==='2');
+ const fa=minutes(val('from')),fb=minutes(val('to')),occ=$('occ');
+ if(full){occ.style.left='0';occ.style.width='100%'}else if(fb>fa){occ.style.left=fa/14.4+'%';occ.style.width=(fb-fa)/14.4+'%'}else{occ.style.width='0'}
+ try{
+  const area=n('area'),start=Date.parse(val('start')+'T00:00:00Z'),end=Date.parse(val('end')+'T00:00:00Z'),span=(end-start)/dayms+1;
+  if(!Number.isFinite(area)||area<=0)throw Error('Inserisci una superficie positiva.');
+  if(!Number.isInteger(span)||span<1||span>=365)throw Error('Inserisci date valide: occupazione temporanea da 1 a 364 giorni.');
+  const days=val('daymode')==='all'?span:n('customdays');
+  if(!Number.isInteger(days)||days<1||days>span)throw Error('I giorni effettivi devono essere un numero intero compreso nel periodo.');
+  $('daysinfo').textContent=`Periodo: ${span} giorni di calendario · ${days} giorni conteggiati`;
+  const method=val('method'),factor=full?1:hourFactor(fa,fb,method),p=val('kind')==='edile'?'e':'g',rate1=n(p+'1'),rate2=n(p+'2'),minrate=n('minrate');
+  if(!Number.isFinite(minrate)||minrate<0)throw Error('Tariffa minima non valida.');
+  if(![rate1,rate2].every(x=>Number.isFinite(x)&&x>0)){$('settings').open=true;throw Error('Inserisci le tariffe delle due categorie in «Tariffe e criteri».')}
+  const recurring=$('recurring').checked,a=compute(area,days,rate1,recurring,factor,minrate),b=compute(area,days,rate2,recurring,factor,minrate),r=cat==='1'?a:b,rate=cat==='1'?rate1:rate2;
+  $('scalelab').textContent='Quota oraria: '+dec(factor*100)+'%';
+  $('total').textContent=euro(r.roundedPay);$('total').classList.remove('off');$('dtotal').textContent=euro(r.roundedPay);
+  $('exact').textContent='Prima dell’arrotondamento '+euro(r.exact)+' · cat. '+cat;
+  $('c1').textContent=euro(a.roundedPay);$('c2').textContent=euro(b.roundedPay);
+  $('chips').innerHTML=[['Riduzione 50%',r.r50],['Riduzione 20%',r.r20],['Minimo applicato',r.floor>r.afterHours]].map(([t,on])=>`<span class="chip${on?' on':''}">${t}: ${on?'sì':'no'}</span>`).join('');
+  const rows=[['Superficie arrotondata',dec(r.rounded)+' m²'],['Superficie tariffabile',dec(r.taxable)+' m²'],['Giorni conteggiati',String(days)],['Tariffa categoria '+cat,dec(rate)+' €/m²/g'],['Importo base',euro(r.base)],['Dopo riduzione 50% '+(r.r50?'(applicata)':'(non applicata)'),euro(r.after50)],['Dopo riduzione 20% '+(r.r20?'(applicata)':'(non applicata)'),euro(r.after20)],['Dopo quota oraria '+dec(factor*100)+'%',euro(r.afterHours)],['Minimo di regolamento',euro(r.floor)],['Minimo applicato',r.floor>r.afterHours?'Sì':'No'],['Importo non arrotondato',euro(r.exact)],['Importo da versare (stimato)',euro(r.roundedPay)]];
+  $('breakdown').replaceChildren(...rows.map(([k,v],i)=>{const tr=document.createElement('tr');if(i===rows.length-1)tr.className='tot';[k,v].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td)});return tr}));
+  $('formula').textContent=`Formula: max(${dec(r.taxable)} × ${days} × ${dec(rate)} × ${r.r50?'0,50':'1'} × ${r.r20?'0,80':'1'} × ${dec(factor)}; ${dec(r.taxable)} × ${days} × ${dec(minrate)})`;
+  report=['STIMA CANONE OCCUPAZIONE – CASALE SUL SILE','Via: '+(val('street')||'—'),'Impresa: '+(val('company')||'—'),'Periodo: '+val('start')+' / '+val('end'),'Attività: '+(p==='e'?'edile / cantiere stradale':'generica'),'Orario: '+(full?'H24':val('from')+'–'+val('to')),'Metodo: '+(full?'giornata intera':method==='band'?'fasce intere (provvisorio)':'minuti proporzionali (provvisorio)'),...rows.map(x=>x.join(': ')),'Categoria 1: '+euro(a.roundedPay),'Categoria 2: '+euro(b.roundedPay),'Stima preliminare; tariffe e criterio orario da validare.'].join('\n');
+  $('copy').disabled=false;$('share').disabled=false;
+ }catch(e){blank(e.message)}
+}
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',()=>{if(el.id==='kind')$('recurring').checked=val('kind')==='edile';if(TARIFF.includes(el.id))saveTariff();render()}));
+$('copy').addEventListener('click',async()=>{if(!report)return;try{await navigator.clipboard.writeText(report);$('status').textContent='Riepilogo copiato.'}catch(e){const t=document.createElement('textarea');t.value=report;t.rows=10;t.readOnly=true;$('status').replaceChildren('Copia manualmente il testo:',t);t.focus();t.select()}});
+$('reset').addEventListener('click',()=>{const preset={street:'',company:'',area:24,cat:'1',start:'2026-12-07',end:'2026-12-31',daymode:'all',customdays:25,kind:'edile',schedule:'hours',from:'08:00',to:'17:00'};Object.entries(preset).forEach(([k,v])=>$(k).value=v);$('recurring').checked=true;render()});
+$('restore').addEventListener('click',()=>{TARIFF.forEach(k=>$(k).value=defaults[k]);try{localStorage.removeItem(KEY)}catch(e){}render()});
+$('share').hidden=!navigator.share;
+$('share').addEventListener('click',()=>{if(report&&navigator.share)navigator.share({title:'Stima canone CUP',text:report}).catch(()=>{})});
+$('print').addEventListener('click',()=>window.print());
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script></body></html>
